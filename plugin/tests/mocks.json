@@ -1,0 +1,4 @@
+{
+  "re:featuredfeed": { "body_file": "test/potd-sample.atom" },
+  "re:action=query": { "json_file": "test/extmetadata.json" }
+}
