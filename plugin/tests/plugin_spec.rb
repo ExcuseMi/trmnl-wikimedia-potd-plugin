@@ -89,7 +89,7 @@ RSpec.describe 'Wikimedia Commons Picture of the Day' do
                            sideRoom: (ib.width - dw) / 2 / scale, underRoom: (ib.height - dh) / 2 / scale, boxH: r.height / scale,
                            atCorner: Math.abs(r.right - pic.right) < 2 && Math.abs(r.bottom - pic.bottom) < 2,
                            lines: Math.round(t.offsetHeight / (parseFloat(getComputedStyle(t).lineHeight) || 16)),
-                           texts: [...document.querySelectorAll('.view *')].filter((e) => e.tagName !== 'SCRIPT' && !e.closest('.title_bar') && [...e.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim())).length };
+                           texts: [...document.querySelectorAll('.view *')].filter((e) => e.tagName !== 'SCRIPT' && !e.closest('.title_bar') && !e.closest('[data-nopic]') && [...e.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim())).length };
                 })()
               JS
               expect(box['bg']).to eq('rgb(255, 255, 255)')
@@ -209,6 +209,24 @@ RSpec.describe 'Wikimedia Commons Picture of the Day' do
     expect(off).to have_no_css('.title_bar')
   end
 
+  # The load chain: our day cache (overridden to a fixture in .trmnlp.yml), Commons when it fails, then the title and a note
+  it 'loads the picture from the day cache, with Commons kept as the second try' do
+    page = screen('full', 'og_png', 'landscape', 'true')
+    r = page.evaluate("(() => { const i = document.querySelector('img.image'); return { w: i.naturalWidth, alt: i.dataset.alt || '' }; })()")
+    expect(r['w']).to be > 0
+    expect(r['alt']).to match(%r{\Ahttps://[a-z]+\.wikimedia\.org/})
+  end
+
+  it 'shows the title and a note in the picture box when the cache and Commons both fail' do
+    page = screen('full', 'og_png', 'landscape', 'true')
+    page.evaluate("(() => { const i = document.querySelector('img.image'); i.dataset.alt = 'data:image/png;base64,AA=='; i.src = 'data:image/png;base64,AA=='; return 1; })()")
+    sleep 1
+    r = page.evaluate("(() => { const i = document.querySelector('img.image'), n = document.querySelector('[data-nopic]'); return { img: i.classList.contains('hidden'), note: !n.classList.contains('hidden') && n.textContent }; })()")
+    expect(r['img']).to be true
+    expect(r['note']).to match(TITLE)
+    expect(r['note']).to match(/could not load/)
+  end
+
   it 'draws a rule between the picture and the text of a landscape picture' do
     page = screen('full', 'og_png', 'landscape', 'true')
     expect(page).to have_css('[data-rule=picture]')
@@ -224,8 +242,11 @@ RSpec.describe 'Wikimedia Commons Picture of the Day' do
       }
     end
 
+    # on_this_day at a fixed time shows 4 Dec 2005, whose cache picture comes from disk; archive picks a random day
+    NOW = Time.utc(2026, 12, 4, 12)
     def day_screen(mode)
-      trmnl.render(view: 'full', device: 'og_png', mocks: day_mocks, custom_fields: { 'mode' => mode, 'show_description' => 'true' })
+      trmnl.render(view: 'full', device: 'og_png', mocks: day_mocks, custom_fields: { 'mode' => mode, 'show_description' => 'true' },
+                   now: NOW, asset_overrides: { 'https://trmnl.bettens.dev/potd-cache/img/2005-12-04.jpg' => 'tests/fixtures/cache/potd.jpg' })
     end
 
     it 'archive: the date is the position, the header carries no second date' do
@@ -233,7 +254,9 @@ RSpec.describe 'Wikimedia Commons Picture of the Day' do
       expect(page).to have_css('.title_bar .instance', text: /\A\d{1,2} [A-Z][a-z]{2} \d{4}\z/)
       expect(page).to have_no_text(%r{\b\d+ / \d+\b})
       expect(page).to have_no_overflow
-      expect(page).to have_no_problems
+      # the random day is not on disk: the cache cannot answer here (TRMNL's servers only), so Commons is the picture
+      expect(page.problems.reject { it.include?('/potd-cache/img/') }).to be_empty
+      expect(page.evaluate("document.querySelector('img.image').src")).to match(%r{wikimedia\.org/})
     end
 
     it 'on_this_day: the title bar shows the day of the picture, no n / N' do

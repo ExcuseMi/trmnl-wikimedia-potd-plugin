@@ -12,3 +12,17 @@ custom_fields: {}
 # override variables
 variables:
   trmnl: {}
+
+# The picture comes from our day cache (trmnl-potd-cache), which answers TRMNL's servers only: local and CI renders take the
+# fixture feed's days from disk (one small copy of the 2026-10-15 picture). Other days go to the network and fall back to Commons.
+asset_overrides:
+  "https://trmnl.bettens.dev/potd-cache/img/2026-10-06.jpg": tests/fixtures/cache/potd.jpg
+  "https://trmnl.bettens.dev/potd-cache/img/2026-10-07.jpg": tests/fixtures/cache/potd.jpg
+  "https://trmnl.bettens.dev/potd-cache/img/2026-10-08.jpg": tests/fixtures/cache/potd.jpg
+  "https://trmnl.bettens.dev/potd-cache/img/2026-10-09.jpg": tests/fixtures/cache/potd.jpg
+  "https://trmnl.bettens.dev/potd-cache/img/2026-10-10.jpg": tests/fixtures/cache/potd.jpg
+  "https://trmnl.bettens.dev/potd-cache/img/2026-10-11.jpg": tests/fixtures/cache/potd.jpg
+  "https://trmnl.bettens.dev/potd-cache/img/2026-10-12.jpg": tests/fixtures/cache/potd.jpg
+  "https://trmnl.bettens.dev/potd-cache/img/2026-10-13.jpg": tests/fixtures/cache/potd.jpg
+  "https://trmnl.bettens.dev/potd-cache/img/2026-10-14.jpg": tests/fixtures/cache/potd.jpg
+  "https://trmnl.bettens.dev/potd-cache/img/2026-10-15.jpg": tests/fixtures/cache/potd.jpg
