@@ -38,9 +38,9 @@
 </div>
 {% elsif h_compact %}
 <div class="layout layout--col gap--none p--0">
-  <div class="stretch-y min-h--0 border--h-black">{{ pic }}</div>
-  <div class="flex flex--col flex--left gap--none px--3 py--2">
-    <span class="title title--small {% if v_compact %}lg:title--base{% else %}lg:title--large{% endif %}">{{ image.title | escape }}</span>
+  <div class="stretch-y h--[0px] min-h--0 border--h-black">{{ pic }}</div>
+  <div class="flex flex--col flex--left gap--none px--3 py--2 shrink-0 potd-foot">
+    <span class="title title--small potd-title {% if v_compact %}lg:title--base{% else %}lg:title--large{% endif %}">{{ image.title | escape }}</span>
     <span class="label label--small lg:label--base" data-clamp="1">{{ image.credit | escape }}</span>
   </div>
 </div>
@@ -52,7 +52,7 @@
   {% comment %} the text block: its content, at most 35% of the height; the picture gets the rest (inline style: the framework has no max-height class) {% endcomment %}
   <div class="flex flex--row gap--large p--3 shrink-0 min-h--0" data-text="1" style="max-height:35cqh;overflow:hidden">
     <div class="flex flex--col flex--top flex--left gap--small self--stretch w--[35cqw] shrink-0">
-      <span class="title title--small {% if v_compact %}lg:title--base{% else %}lg:title--large{% endif %}">{{ image.title | escape }}</span>
+      <span class="title title--small potd-title {% if v_compact %}lg:title--base{% else %}lg:title--large{% endif %}">{{ image.title | escape }}</span>
       <div class="grow"></div>
       {{ foot }}
     </div>
@@ -65,7 +65,7 @@
   <div class="stretch min-w--0 min-h--0 pr--2 portrait:pr--0 portrait:pb--2">{{ pic }}</div>
   <div class="border--v-black shrink-0 portrait:hidden"></div>
   <div class="self--stretch flex flex--col flex--top flex--left gap--small p--3 shrink-0 portrait:w--full w--[{% if v_compact %}40{% else %}35{% endif %}cqw]">
-    <span class="title title--small {% if v_compact %}lg:title--base{% else %}lg:title--large{% endif %}">{{ image.title | escape }}</span>
+    <span class="title title--small potd-title {% if v_compact %}lg:title--base{% else %}lg:title--large{% endif %}">{{ image.title | escape }}</span>
     {{ foot }}
     {% comment %} last in the column: the script measures the space left under the blocks before it {% endcomment %}
     <div class="grow min-h--0 potd-desc"><span class="description {% if v_compact %}lg:description--base{% else %}lg:description--large lg:font--regular{% endif %}" data-clamp="{% if image.flow == 'top' %}6{% else %}12{% endif %}">{{ image.description | escape }}</span></div>
@@ -84,10 +84,61 @@
 <script>
 // Description: native size class, whole lines only. Measure the box, clamp to the lines that fit (no scaled font: it dithers to hatching).
 (function () {
+  // Small screens (a 400x240 Playdate draws the same classes as the 800x480 OG): when the title and credit are taller than
+  // their column, clamp the title to the lines that fit and cap the description box. Does nothing where they fit.
+  function lineH(el) {
+    var cs = getComputedStyle(el);
+    return parseFloat(cs.lineHeight) || Math.round(parseFloat(cs.fontSize) * 1.25) || 16;
+  }
+  function fitHead(box) {
+    var col = box.parentElement, title = col.querySelector('.potd-title');
+    box.style.maxHeight = '';
+    if (!title) return;
+    title.style.display = ''; title.style.webkitLineClamp = ''; title.style.maxHeight = ''; title.style.overflow = ''; title.style.flexShrink = '';
+    var ccs = getComputedStyle(col), stack = getComputedStyle(col.parentElement).flexDirection.indexOf('column') === 0;
+    var layout = col.closest('.layout'), avail = stack ? Math.floor(layout.clientHeight * 0.7) : col.clientHeight;
+    avail -= (parseFloat(ccs.paddingTop) || 0) + (parseFloat(ccs.paddingBottom) || 0);
+    var gap = parseFloat(ccs.rowGap) || 0, head = 0, kids = 0;
+    // scrollHeight: the height the content needs, not the one a shrunk flex item was squeezed to
+    Array.prototype.forEach.call(col.children, function (k) {
+      if (k === box || k.classList.contains('grow') && !k.textContent.trim()) return;
+      head += k.scrollHeight; kids++;
+    });
+    head += gap * kids; // the gaps before the description box too
+    // a row keeps one description line: a column filled to the brim by title and credit pushes the layout past the view
+    var excess = head - avail + (stack ? 0 : lineH(box.firstElementChild || title));
+    if (excess > 0) {
+      var full = title.scrollHeight, lh = lineH(title), keep = Math.max(1, Math.floor((full - excess) / lh));
+      if (keep * lh < full) {
+        title.style.display = '-webkit-box'; title.style.webkitBoxOrient = 'vertical'; title.style.overflow = 'hidden';
+        title.style.flexShrink = '0'; title.style.webkitLineClamp = String(keep); title.style.maxHeight = (keep * lh) + 'px';
+        head -= full - keep * lh;
+      }
+    }
+    // stacked under the picture: the description may not push the picture below a third of the view
+    if (stack && head + box.scrollHeight > avail) box.style.maxHeight = Math.max(0, avail - head) + 'px';
+  }
+  // The picture-over-text view: the text block may take at most 60% of the view; a longer title is clamped to the lines left.
+  function fitFoot(block) {
+    var title = block.querySelector('.potd-title');
+    if (!title) return;
+    title.style.display = ''; title.style.webkitLineClamp = ''; title.style.maxHeight = ''; title.style.overflow = '';
+    var cs = getComputedStyle(block), layout = block.closest('.layout'), avail = Math.floor(layout.clientHeight * 0.6);
+    var need = (parseFloat(cs.paddingTop) || 0) + (parseFloat(cs.paddingBottom) || 0);
+    Array.prototype.forEach.call(block.children, function (k) { need += k.scrollHeight; });
+    var excess = need - avail;
+    if (excess <= 0) return;
+    var full = title.scrollHeight, lh = lineH(title), keep = Math.max(1, Math.floor((full - excess) / lh));
+    if (keep * lh >= full) return;
+    title.style.display = '-webkit-box'; title.style.webkitBoxOrient = 'vertical'; title.style.overflow = 'hidden';
+    title.style.webkitLineClamp = String(keep); title.style.maxHeight = (keep * lh) + 'px';
+  }
   function fit() {
+    document.querySelectorAll('.potd-foot').forEach(fitFoot);
     document.querySelectorAll('.potd-desc').forEach(function (box) {
       var t = box.firstElementChild;
       if (!t) return;
+      fitHead(box);
       t.removeAttribute('data-clamp'); // the attribute is the fallback when this script does not run; the measured lines replace it
       t.style.display = 'block';
       t.style.webkitLineClamp = 'unset';
@@ -108,6 +159,7 @@
   fit();
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(fit);
   window.addEventListener('load', fit);
+  setTimeout(fit, 500); // after the Framework's own label clamping, which changes the heights measured here
 })();
 </script>
 {% endunless %}
