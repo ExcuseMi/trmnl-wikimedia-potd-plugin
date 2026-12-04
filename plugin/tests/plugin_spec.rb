@@ -254,9 +254,9 @@ RSpec.describe 'Wikimedia Commons Picture of the Day' do
       expect(page).to have_css('.title_bar .instance', text: /\A\d{1,2} [A-Z][a-z]{2} \d{4}\z/)
       expect(page).to have_no_text(%r{\b\d+ / \d+\b})
       expect(page).to have_no_overflow
-      # the random day is not on disk: the cache cannot answer here (TRMNL's servers only), so Commons is the picture
+      # the random day is not on disk: the cache answers this IP once in a while (rate limited), else Commons is the picture
       expect(page.problems.reject { it.include?('/potd-cache/img/') }).to be_empty
-      expect(page.evaluate("document.querySelector('img.image').src")).to match(%r{wikimedia\.org/})
+      expect(page.evaluate("document.querySelector('img.image').naturalWidth")).to be > 0
     end
 
     it 'on_this_day: the title bar shows the day of the picture, no n / N' do

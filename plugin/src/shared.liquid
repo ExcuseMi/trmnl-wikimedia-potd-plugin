@@ -16,7 +16,7 @@
 {% comment %} the title bar follows only its own toggle (2026-10-15: it was tied to show_description, so text off hid it even when switched on) {% endcomment %}
 {% assign show_tb = true %}
 {% if tb == "false" or tb == "no" or tb == "0" or tb == "off" %}{% assign show_tb = false %}{% endif %}
-{% capture foot %}<div class="flex flex--col gap--small w--full pt--2">
+{% capture foot %}<div class="flex flex--col gap--small w--full pt--2 shrink-0">
       {% if image.notice != blank %}<span class="label label--small lg:label--base" data-notice="1" data-clamp="3">{{ image.notice | escape }}</span>{% endif %}
       <div class="flex flex--row flex--between flex--center-y gap--small w--full">
         <span class="label label--small lg:label--base grow"{% if v_compact %} data-clamp="2"{% endif %}>{{ image.credit | escape }}</span>
@@ -140,6 +140,9 @@
     document.querySelectorAll('.potd-desc').forEach(function (box) {
       var t = box.firstElementChild;
       if (!t) return;
+      // beside the picture the box starts at no height and grows into what is left: measured from its content, it pushed
+      // the credit above it to shrink and the column overflowed (CI 2026-12-04, Playdate). Stacked, its content sizes it.
+      box.style.flexBasis = getComputedStyle(box.parentElement.parentElement).flexDirection.indexOf('column') === 0 ? '' : '0px';
       fitHead(box);
       t.removeAttribute('data-clamp'); // the attribute is the fallback when this script does not run; the measured lines replace it
       t.style.display = 'block';
